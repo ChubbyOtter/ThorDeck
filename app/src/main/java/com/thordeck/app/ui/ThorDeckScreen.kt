@@ -491,9 +491,7 @@ private fun WirelessAdbCard(
             .clip(RoundedCornerShape(18.dp))
             .clickable {
                 if (isActiveWithPort) {
-                    val ip = state.ipAddress
-                    val port = state.port
-                    if (ip != null && port != null) onCopy(ip, port)
+                    onCopy(state.ipAddress!!, state.port!!)
                 } else {
                     onOpenWirelessDebugging()
                 }
