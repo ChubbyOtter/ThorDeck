@@ -26,6 +26,7 @@ class ThorDeckAccessibilityService : AccessibilityService() {
     private val ioExecutor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val clearHighlightRunnable = Runnable { _lastPressedButton.value = null }
+    private val activeStickRepeats = mutableMapOf<GamepadButton, Runnable>()
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -33,6 +34,9 @@ class ThorDeckAccessibilityService : AccessibilityService() {
         _isEnabled.value = true
         GamepadProfileStore.ensureLoaded(this)
         KeyInjectionEngine.init()
+        KeyInjectionEngine.setStickEventListener { button, isDown ->
+            mainHandler.post { handleAnalogStickEvent(button, isDown) }
+        }
         refreshTopDisplayPackage()
         BootAutoLauncher.launchOnSecondaryIfNeeded(this, delayMs = 2_500L)
     }
@@ -86,11 +90,62 @@ class ThorDeckAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() = Unit
 
+    private fun handleAnalogStickEvent(button: GamepadButton, isDown: Boolean) {
+        // Cancel any previous repeat loop for this stick direction
+        activeStickRepeats.remove(button)?.let { mainHandler.removeCallbacks(it) }
+
+        if (isDown) {
+            _lastPressedButton.value = button
+            mainHandler.removeCallbacks(clearHighlightRunnable)
+            mainHandler.postDelayed(clearHighlightRunnable, 450L)
+            refreshTopDisplayPackage()
+        }
+
+        val topPkg = _activeTopAppPackage.value
+        val profile = GamepadProfileStore.resolveProfileForPackage(topPkg) ?: return
+        val action = profile.mappings[button] ?: return
+
+        val keyAction = if (isDown) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
+        KeyInjectionEngine.dispatchMappedAction(
+            context = this,
+            action = action,
+            keyAction = keyAction,
+            repeatCount = 0,
+            targetDisplayId = Display.DEFAULT_DISPLAY
+        )
+
+        if (isDown && (action.kind == ActionKind.KEY_EVENT || action.kind == ActionKind.VOLUME)) {
+            var repeatCount = 1
+            val repeatRunnable = object : Runnable {
+                override fun run() {
+                    val currentProfile = GamepadProfileStore.resolveProfileForPackage(_activeTopAppPackage.value)
+                    val currentAction = currentProfile?.mappings?.get(button)
+                    if (currentAction == null) {
+                        activeStickRepeats.remove(button)
+                        return
+                    }
+                    KeyInjectionEngine.dispatchMappedAction(
+                        context = this@ThorDeckAccessibilityService,
+                        action = currentAction,
+                        keyAction = KeyEvent.ACTION_DOWN,
+                        repeatCount = repeatCount++,
+                        targetDisplayId = Display.DEFAULT_DISPLAY
+                    )
+                    mainHandler.postDelayed(this, 75L)
+                }
+            }
+            activeStickRepeats[button] = repeatRunnable
+            mainHandler.postDelayed(repeatRunnable, 380L)
+        }
+    }
+
     override fun onDestroy() {
         if (instance === this) {
             instance = null
             _isEnabled.value = false
         }
+        KeyInjectionEngine.setStickEventListener(null)
+        activeStickRepeats.clear()
         mainHandler.removeCallbacksAndMessages(null)
         ioExecutor.shutdown()
         super.onDestroy()

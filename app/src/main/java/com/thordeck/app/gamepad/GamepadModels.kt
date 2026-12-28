@@ -12,7 +12,8 @@ enum class GamepadButton(
     val keyCode: Int,
     val label: String,
     val shortLabel: String,
-    val accent: Color
+    val accent: Color,
+    val isAnalogStick: Boolean = false
 ) {
     A(KeyEvent.KEYCODE_BUTTON_A, "A Button", "A", OledColors.RetroRed),
     B(KeyEvent.KEYCODE_BUTTON_B, "B Button", "B", OledColors.RetroYellow),
@@ -31,12 +32,22 @@ enum class GamepadButton(
 
     SELECT(KeyEvent.KEYCODE_BUTTON_SELECT, "Select", "SEL", OledColors.RetroSilver),
     START(KeyEvent.KEYCODE_BUTTON_START, "Start", "STA", OledColors.RetroSilver),
-    L3(KeyEvent.KEYCODE_BUTTON_THUMBL, "L3 Click", "L3", OledColors.RetroSilver),
-    R3(KeyEvent.KEYCODE_BUTTON_THUMBR, "R3 Click", "R3", OledColors.RetroSilver);
+    L3(KeyEvent.KEYCODE_BUTTON_THUMBL, "L3 Click", "L3", OledColors.RetroBlue),
+    R3(KeyEvent.KEYCODE_BUTTON_THUMBR, "R3 Click", "R3", OledColors.RetroGreen),
+
+    LS_UP(-101, "Left Stick Up", "L▲", OledColors.RetroBlue, isAnalogStick = true),
+    LS_DOWN(-102, "Left Stick Down", "L▼", OledColors.RetroBlue, isAnalogStick = true),
+    LS_LEFT(-103, "Left Stick Left", "L◄", OledColors.RetroBlue, isAnalogStick = true),
+    LS_RIGHT(-104, "Left Stick Right", "L►", OledColors.RetroBlue, isAnalogStick = true),
+
+    RS_UP(-105, "Right Stick Up", "R▲", OledColors.RetroGreen, isAnalogStick = true),
+    RS_DOWN(-106, "Right Stick Down", "R▼", OledColors.RetroGreen, isAnalogStick = true),
+    RS_LEFT(-107, "Right Stick Left", "R◄", OledColors.RetroGreen, isAnalogStick = true),
+    RS_RIGHT(-108, "Right Stick Right", "R►", OledColors.RetroGreen, isAnalogStick = true);
 
     companion object {
-        private val byKeyCode = entries.associateBy { it.keyCode }
-        fun fromKeyCode(keyCode: Int): GamepadButton? = byKeyCode[keyCode]
+        private val byKeyCode = entries.filter { !it.isAnalogStick }.associateBy { it.keyCode }
+        fun fromKeyCode(keyCode: Int): GamepadButton? = if (keyCode > 0) byKeyCode[keyCode] else null
     }
 }
 

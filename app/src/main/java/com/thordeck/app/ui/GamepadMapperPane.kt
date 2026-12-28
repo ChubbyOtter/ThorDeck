@@ -100,6 +100,7 @@ fun GamepadMapperPane(
     var editingButton by remember { mutableStateOf<GamepadButton?>(null) }
     var showAppPicker by remember { mutableStateOf(false) }
     var showInjectorDialog by remember { mutableStateOf(false) }
+    var showSticksView by remember { mutableStateOf(false) }
 
     val gap = if (compact) 7.dp else 10.dp
 
@@ -251,16 +252,65 @@ fun GamepadMapperPane(
 
                 // Selected profile controls row
                 if (selectedProfile != null) {
+                    val stickCount = selectedProfile.mappings.keys.count { it.isAnalogStick }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        // Buttons / Sticks visual sub-switcher
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = OledColors.TileSurface,
+                            border = BorderStroke(0.75.dp, OledColors.TileBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (!showSticksView) OledColors.RetroBlue.copy(alpha = 0.24f) else Color.Transparent,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { showSticksView = false }
+                                ) {
+                                    Text(
+                                        text = "Buttons",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = if (!showSticksView) FontWeight.ExtraBold else FontWeight.SemiBold
+                                        ),
+                                        color = if (!showSticksView) OledColors.TextPrimary else OledColors.TextSecondary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(999.dp),
+                                    color = if (showSticksView) OledColors.RetroGreen.copy(alpha = 0.24f) else Color.Transparent,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable { showSticksView = true }
+                                ) {
+                                    Text(
+                                        text = if (stickCount > 0) "Sticks ($stickCount)" else "Sticks",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontSize = 10.sp,
+                                            fontWeight = if (showSticksView) FontWeight.ExtraBold else FontWeight.SemiBold
+                                        ),
+                                        color = if (showSticksView) OledColors.RetroGreen else OledColors.TextSecondary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+
                         Text(
                             text = if (selectedProfile.isGlobal) {
-                                "Fallback for apps without a profile · Tap any button to map"
+                                "Global fallback"
                             } else {
-                                "${selectedProfile.packageName} · Tap a button to remap"
+                                selectedProfile.packageName
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = OledColors.TextSecondary,
@@ -344,9 +394,25 @@ fun GamepadMapperPane(
             }
         }
 
-        // 2. Visual 3DS / Odin Controller Layout
+        // 2. Visual 3DS / Odin Controller Layout (Buttons or Analog Sticks)
         if (selectedProfile != null) {
             val mappings = selectedProfile.mappings
+            if (showSticksView) {
+                AnalogSticksPane(
+                    mappings = mappings,
+                    lastPressedButton = lastPressedButton,
+                    daemonConnected = injectorStatus.daemonConnected,
+                    gap = gap,
+                    onSelectButton = { editingButton = it },
+                    onOpenInjectorSetup = {
+                        onRefreshInjector()
+                        showInjectorDialog = true
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                )
+            } else {
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -621,6 +687,7 @@ fun GamepadMapperPane(
                     }
                 }
             }
+            }
         }
     }
 
@@ -662,6 +729,196 @@ fun GamepadMapperPane(
             onRefresh = onRefreshInjector,
             onDismiss = { showInjectorDialog = false }
         )
+    }
+}
+
+@Composable
+private fun AnalogSticksPane(
+    mappings: Map<GamepadButton, MappedAction>,
+    lastPressedButton: GamepadButton?,
+    daemonConnected: Boolean,
+    gap: androidx.compose.ui.unit.Dp,
+    onSelectButton: (GamepadButton) -> Unit,
+    onOpenInjectorSetup: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        if (!daemonConnected) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = OledColors.RetroYellow.copy(alpha = 0.13f),
+                border = BorderStroke(1.dp, OledColors.RetroYellow.copy(alpha = 0.55f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onOpenInjectorSetup)
+            ) {
+                Text(
+                    text = "Analog stick tilts use ADB Helper (run 'thor-pad-daemon' in Termux) · Tap for setup",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = OledColors.RetroYellow,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            StickClusterCard(
+                title = "LEFT STICK",
+                accent = OledColors.RetroBlue,
+                up = GamepadButton.LS_UP,
+                down = GamepadButton.LS_DOWN,
+                left = GamepadButton.LS_LEFT,
+                right = GamepadButton.LS_RIGHT,
+                center = GamepadButton.L3,
+                mappings = mappings,
+                lastPressedButton = lastPressedButton,
+                onSelectButton = onSelectButton,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+            StickClusterCard(
+                title = "RIGHT STICK",
+                accent = OledColors.RetroGreen,
+                up = GamepadButton.RS_UP,
+                down = GamepadButton.RS_DOWN,
+                left = GamepadButton.RS_LEFT,
+                right = GamepadButton.RS_RIGHT,
+                center = GamepadButton.R3,
+                mappings = mappings,
+                lastPressedButton = lastPressedButton,
+                onSelectButton = onSelectButton,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        }
+    }
+}
+
+@Composable
+private fun StickClusterCard(
+    title: String,
+    accent: Color,
+    up: GamepadButton,
+    down: GamepadButton,
+    left: GamepadButton,
+    right: GamepadButton,
+    center: GamepadButton,
+    mappings: Map<GamepadButton, MappedAction>,
+    lastPressedButton: GamepadButton?,
+    onSelectButton: (GamepadButton) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = OledColors.BarSurface,
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.38f)),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(7.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.8.sp,
+                    fontSize = 10.sp
+                ),
+                color = accent
+            )
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Spacer(modifier = Modifier.weight(0.6f))
+                ControllerButtonCard(
+                    button = up,
+                    action = mappings[up],
+                    highlighted = lastPressedButton == up,
+                    compact = true,
+                    onClick = { onSelectButton(up) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                Spacer(modifier = Modifier.weight(0.6f))
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                ControllerButtonCard(
+                    button = left,
+                    action = mappings[left],
+                    highlighted = lastPressedButton == left,
+                    compact = true,
+                    onClick = { onSelectButton(left) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                ControllerButtonCard(
+                    button = center,
+                    action = mappings[center],
+                    highlighted = lastPressedButton == center,
+                    compact = true,
+                    onClick = { onSelectButton(center) },
+                    modifier = Modifier
+                        .weight(0.85f)
+                        .fillMaxHeight()
+                )
+                ControllerButtonCard(
+                    button = right,
+                    action = mappings[right],
+                    highlighted = lastPressedButton == right,
+                    compact = true,
+                    onClick = { onSelectButton(right) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Spacer(modifier = Modifier.weight(0.6f))
+                ControllerButtonCard(
+                    button = down,
+                    action = mappings[down],
+                    highlighted = lastPressedButton == down,
+                    compact = true,
+                    onClick = { onSelectButton(down) },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                Spacer(modifier = Modifier.weight(0.6f))
+            }
+        }
     }
 }
 

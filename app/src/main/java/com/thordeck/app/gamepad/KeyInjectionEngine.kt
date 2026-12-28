@@ -53,6 +53,12 @@ object KeyInjectionEngine {
     @Volatile
     private var shizukuListenersRegistered = false
 
+    @Volatile
+    private var stickListenerThreadStarted = false
+
+    @Volatile
+    private var stickCallback: ((GamepadButton, Boolean) -> Unit)? = null
+
     // Persistent loopback socket to ThorInputDaemon
     private var daemonSocket: Socket? = null
     private var daemonOut: PrintWriter? = null
@@ -83,7 +89,58 @@ object KeyInjectionEngine {
                 }
             }
         }
+        ensureStickListenerStarted()
         refreshStatus()
+    }
+
+    fun setStickEventListener(listener: ((GamepadButton, Boolean) -> Unit)?) {
+        stickCallback = listener
+        ensureStickListenerStarted()
+    }
+
+    private fun ensureStickListenerStarted() {
+        if (stickListenerThreadStarted) return
+        synchronized(this) {
+            if (stickListenerThreadStarted) return
+            stickListenerThreadStarted = true
+            Thread({
+                while (true) {
+                    try {
+                        Socket().use { s ->
+                            s.connect(InetSocketAddress("127.0.0.1", ThorInputDaemon.PORT), 1000)
+                            s.tcpNoDelay = true
+                            val out = PrintWriter(OutputStreamWriter(s.getOutputStream()), true)
+                            val reader = BufferedReader(InputStreamReader(s.getInputStream()))
+                            out.println("SUBSCRIBE_STICKS")
+                            var line: String?
+                            while (reader.readLine().also { line = it } != null) {
+                                val text = line?.trim().orEmpty()
+                                if (text.startsWith("STICK ")) {
+                                    val parts = text.split(" ")
+                                    if (parts.size >= 3) {
+                                        val btn = runCatching { GamepadButton.valueOf(parts[1]) }.getOrNull()
+                                        val down = parts[2] == "1"
+                                        if (btn != null) {
+                                            stickCallback?.invoke(btn, down)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } catch (_: Throwable) {
+                        // Daemon not running yet; retry gently
+                    }
+                    try {
+                        Thread.sleep(2_500L)
+                    } catch (_: InterruptedException) {
+                        return@Thread
+                    }
+                }
+            }, "ThorStickClient").apply {
+                isDaemon = true
+                start()
+            }
+        }
     }
 
     fun requestShizukuPermission(): Boolean {
