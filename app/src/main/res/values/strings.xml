@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Thor Deck</string>
+    <string name="accessibility_service_label">Thor Deck Controls</string>
+    <string name="accessibility_service_description">Enables Recents / Task Switcher and dual-screen screenshot capture for Thor Deck without root.</string>
+</resources>
