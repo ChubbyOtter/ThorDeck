@@ -28,6 +28,7 @@ Styled in a true-black Dark OLED **Retro Rainbow × 3DS** colorway to maximize O
 ### Dual-Screen IME Safe Architecture
 - Zero `TextField`, `BasicTextField`, or auto-focusable input views anywhere in the UI.
 - Uses `android:windowSoftInputMode="stateUnspecified|adjustNothing"` + `systemBarsPadding()` so Gboard pops up cleanly over Screen-2 when typing in Top-Screen apps.
+- Declares `android:configChanges="density|screenSize|smallestScreenSize|..."` on `MainActivity` so Display 4's sleep/wake density toggle (`369dpi ↔ 320dpi`) never recreates the Activity window and orphans AYN Thor's `ImeInsetsSourceProvider` control target.
 
 ## Build & Install
 

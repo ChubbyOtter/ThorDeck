@@ -1,5 +1,6 @@
 package com.thordeck.app
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -214,6 +215,11 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        displayTargets = ScreenshotManager.resolveDisplayTargets(this)
     }
 
     override fun onStart() {
