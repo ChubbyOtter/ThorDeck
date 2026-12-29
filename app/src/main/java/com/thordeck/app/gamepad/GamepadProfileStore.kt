@@ -19,6 +19,7 @@ object GamepadProfileStore {
     private const val KEY_MASTER_ENABLED = "master_enabled"
     private const val KEY_PROFILES_JSON = "profiles_json"
     private const val KEY_INITIALIZED = "profiles_initialized_v1"
+    private const val KEY_MIGRATED_TERMUX_SCROLL = "migrated_termux_scroll_v2"
 
     private val _state = MutableStateFlow(GamepadConfigState())
     val state: StateFlow<GamepadConfigState> = _state.asStateFlow()
@@ -36,9 +37,25 @@ object GamepadProfileStore {
             val profiles = if (!initialized) {
                 val defaults = defaultProfiles()
                 saveToPrefs(prefs, masterEnabled, defaults)
+                prefs.edit().putBoolean(KEY_MIGRATED_TERMUX_SCROLL, true).apply()
                 defaults
             } else {
-                parseProfiles(prefs.getString(KEY_PROFILES_JSON, null))
+                var parsed = parseProfiles(prefs.getString(KEY_PROFILES_JSON, null))
+                if (!prefs.getBoolean(KEY_MIGRATED_TERMUX_SCROLL, false)) {
+                    parsed = parsed.map { profile ->
+                        if (profile.packageName == "com.termux") {
+                            val nextMap = profile.mappings.toMutableMap()
+                            nextMap.putIfAbsent(GamepadButton.RS_UP, ActionPresets.SCROLL_UP)
+                            nextMap.putIfAbsent(GamepadButton.RS_DOWN, ActionPresets.SCROLL_DOWN)
+                            profile.copy(mappings = nextMap)
+                        } else {
+                            profile
+                        }
+                    }
+                    saveToPrefs(prefs, masterEnabled, parsed)
+                    prefs.edit().putBoolean(KEY_MIGRATED_TERMUX_SCROLL, true).apply()
+                }
+                parsed
             }
             _state.value = GamepadConfigState(
                 masterEnabled = masterEnabled,
@@ -204,7 +221,9 @@ object GamepadProfileStore {
         GamepadButton.L1 to ActionPresets.CTRL_C,
         GamepadButton.R1 to ActionPresets.SPACE,
         GamepadButton.L2 to ActionPresets.PAGE_UP,
-        GamepadButton.R2 to ActionPresets.PAGE_DOWN
+        GamepadButton.R2 to ActionPresets.PAGE_DOWN,
+        GamepadButton.RS_UP to ActionPresets.SCROLL_UP,
+        GamepadButton.RS_DOWN to ActionPresets.SCROLL_DOWN
     )
 
     private fun persist(context: Context, config: GamepadConfigState) {

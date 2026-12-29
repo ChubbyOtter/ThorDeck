@@ -114,7 +114,9 @@ class ThorDeckAccessibilityService : AccessibilityService() {
             targetDisplayId = Display.DEFAULT_DISPLAY
         )
 
-        if (isDown && (action.kind == ActionKind.KEY_EVENT || action.kind == ActionKind.VOLUME)) {
+        if (isDown && (action.kind == ActionKind.KEY_EVENT || action.kind == ActionKind.SCROLL || action.kind == ActionKind.VOLUME)) {
+            val initialDelay = if (action.kind == ActionKind.SCROLL) 200L else 360L
+            val repeatInterval = if (action.kind == ActionKind.SCROLL) 70L else 75L
             var repeatCount = 1
             val repeatRunnable = object : Runnable {
                 override fun run() {
@@ -131,11 +133,11 @@ class ThorDeckAccessibilityService : AccessibilityService() {
                         repeatCount = repeatCount++,
                         targetDisplayId = Display.DEFAULT_DISPLAY
                     )
-                    mainHandler.postDelayed(this, 75L)
+                    mainHandler.postDelayed(this, repeatInterval)
                 }
             }
             activeStickRepeats[button] = repeatRunnable
-            mainHandler.postDelayed(repeatRunnable, 380L)
+            mainHandler.postDelayed(repeatRunnable, initialDelay)
         }
     }
 

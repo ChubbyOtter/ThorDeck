@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeveloperMode
 import androidx.compose.material.icons.rounded.Layers
@@ -107,7 +108,8 @@ fun ThorDeckScreen(
     onLoadInstalledApps: () -> Unit,
     onRequestShizuku: () -> Unit,
     onCopyDaemonCommand: () -> Unit,
-    onRefreshInjector: () -> Unit
+    onRefreshInjector: () -> Unit,
+    onExitDeck: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     var activeTab by remember { mutableStateOf(DeckTab.DECK) }
@@ -154,7 +156,8 @@ fun ThorDeckScreen(
                     }
                 },
                 onToggleMasterPad = { tap(onToggleGamepadMaster) },
-                onToggleAutoBoot = { tap(onToggleAutoBoot) }
+                onToggleAutoBoot = { tap(onToggleAutoBoot) },
+                onExitDeck = { tap(onExitDeck) }
             )
 
             // Accessibility Prompt Strip (only visible until enabled)
@@ -303,7 +306,8 @@ private fun DeckHeaderBar(
     autoLaunchOnBoot: Boolean,
     onSelectTab: (DeckTab) -> Unit,
     onToggleMasterPad: () -> Unit,
-    onToggleAutoBoot: () -> Unit
+    onToggleAutoBoot: () -> Unit,
+    onExitDeck: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -408,6 +412,34 @@ private fun DeckHeaderBar(
                     text = if (autoLaunchOnBoot) "Boot" else "Off",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = bootColor
+                )
+            }
+        }
+
+        // Compact Exit Deck button (frees Screen-2 for dual-screen apps/games)
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = OledColors.RetroRed.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, OledColors.RetroRed.copy(alpha = 0.55f)),
+            modifier = Modifier
+                .clip(RoundedCornerShape(999.dp))
+                .clickable(onClick = onExitDeck)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Exit Thor Deck",
+                    tint = OledColors.RetroRed,
+                    modifier = Modifier.size(14.dp)
+                )
+                Text(
+                    text = "Exit",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = OledColors.RetroRed
                 )
             }
         }

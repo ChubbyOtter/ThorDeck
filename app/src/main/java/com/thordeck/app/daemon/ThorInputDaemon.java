@@ -5,6 +5,7 @@ import android.view.InputDevice;
 import android.view.InputEvent;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 
 import java.io.BufferedReader;
 import java.io.File;
@@ -46,6 +47,7 @@ public final class ThorInputDaemon {
     private static Object inputManagerInstance;
     private static Method injectMethod;
     private static Method setDisplayIdMethod;
+    private static Method setMotionDisplayIdMethod;
 
     private static final CopyOnWriteArrayList<PrintWriter> stickSubscribers =
             new CopyOnWriteArrayList<>();
@@ -85,6 +87,11 @@ public final class ThorInputDaemon {
             setDisplayIdMethod = KeyEvent.class.getMethod("setDisplayId", int.class);
         } catch (Throwable ignored) {
             setDisplayIdMethod = null;
+        }
+        try {
+            setMotionDisplayIdMethod = MotionEvent.class.getMethod("setDisplayId", int.class);
+        } catch (Throwable ignored) {
+            setMotionDisplayIdMethod = null;
         }
     }
 
@@ -244,6 +251,18 @@ public final class ThorInputDaemon {
                     } else {
                         out.println("ERR");
                     }
+                } else if (line.startsWith("SCROLL ")) {
+                    String[] parts = line.split(" ");
+                    if (parts.length >= 5) {
+                        float vScroll = Float.parseFloat(parts[1]);
+                        float x = Float.parseFloat(parts[2]);
+                        float y = Float.parseFloat(parts[3]);
+                        int displayId = Integer.parseInt(parts[4]);
+                        boolean ok = injectScroll(vScroll, x, y, displayId);
+                        out.println(ok ? "OK" : "ERR");
+                    } else {
+                        out.println("ERR");
+                    }
                 } else {
                     out.println("ERR");
                 }
@@ -281,6 +300,54 @@ public final class ThorInputDaemon {
             return !(result instanceof Boolean) || (Boolean) result;
         } catch (Throwable t) {
             return false;
+        }
+    }
+
+    private static boolean injectScroll(float vScroll, float x, float y, int displayId) {
+        MotionEvent event = null;
+        try {
+            long now = SystemClock.uptimeMillis();
+            MotionEvent.PointerProperties[] props = new MotionEvent.PointerProperties[1];
+            props[0] = new MotionEvent.PointerProperties();
+            props[0].id = 0;
+            props[0].toolType = MotionEvent.TOOL_TYPE_MOUSE;
+
+            MotionEvent.PointerCoords[] coords = new MotionEvent.PointerCoords[1];
+            coords[0] = new MotionEvent.PointerCoords();
+            coords[0].x = x;
+            coords[0].y = y;
+            coords[0].setAxisValue(MotionEvent.AXIS_VSCROLL, vScroll);
+
+            event = MotionEvent.obtain(
+                    now,
+                    now,
+                    MotionEvent.ACTION_SCROLL,
+                    1,
+                    props,
+                    coords,
+                    0,
+                    0,
+                    1.0f,
+                    1.0f,
+                    0,
+                    0,
+                    InputDevice.SOURCE_MOUSE,
+                    0
+            );
+            if (setMotionDisplayIdMethod != null && displayId >= 0) {
+                try {
+                    setMotionDisplayIdMethod.invoke(event, displayId);
+                } catch (Throwable ignored) {
+                }
+            }
+            Object result = injectMethod.invoke(inputManagerInstance, event, 0);
+            return !(result instanceof Boolean) || (Boolean) result;
+        } catch (Throwable t) {
+            return false;
+        } finally {
+            if (event != null) {
+                event.recycle();
+            }
         }
     }
 

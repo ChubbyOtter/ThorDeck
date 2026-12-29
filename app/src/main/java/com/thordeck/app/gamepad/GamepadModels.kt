@@ -53,6 +53,7 @@ enum class GamepadButton(
 
 enum class ActionKind {
     KEY_EVENT,      // Requires Shizuku or Local ADB Daemon (keeps Gboard untouched)
+    SCROLL,         // Mouse-wheel AXIS_VSCROLL on Display 0 via Shizuku or Local ADB Daemon
     MEDIA_KEY,      // Native AudioManager.dispatchMediaKeyEvent (zero helper needed)
     VOLUME,         // Native AudioManager.adjustStreamVolume (zero helper needed)
     SYSTEM_ACTION,  // Native AccessibilityService / DeckActions (zero helper needed)
@@ -77,7 +78,7 @@ data class MappedAction(
     val systemId: String = ""
 ) {
     val requiresPrivilegedInjector: Boolean
-        get() = kind == ActionKind.KEY_EVENT
+        get() = kind == ActionKind.KEY_EVENT || kind == ActionKind.SCROLL
 }
 
 object ActionPresets {
@@ -101,7 +102,9 @@ object ActionPresets {
     val KEY_L = MappedAction("key_l", "Key L (YT +10s)", "L +10s", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_L)
     val KEY_F = MappedAction("key_f", "Key F (Fullscreen)", "F Full", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_F)
 
-    // Arrows & Page navigation
+    // Arrows, Scroll & Page navigation
+    val SCROLL_UP = MappedAction("scroll_up", "Scroll Up", "Scr↑", ActionKind.SCROLL, ActionCategory.NAVIGATION, keyCode = 2)
+    val SCROLL_DOWN = MappedAction("scroll_down", "Scroll Down", "Scr↓", ActionKind.SCROLL, ActionCategory.NAVIGATION, keyCode = -2)
     val ARROW_UP = MappedAction("key_up", "Arrow Up", "↑", ActionKind.KEY_EVENT, ActionCategory.NAVIGATION, KeyEvent.KEYCODE_DPAD_UP)
     val ARROW_DOWN = MappedAction("key_down", "Arrow Down", "↓", ActionKind.KEY_EVENT, ActionCategory.NAVIGATION, KeyEvent.KEYCODE_DPAD_DOWN)
     val ARROW_LEFT = MappedAction("key_left", "Arrow Left", "←", ActionKind.KEY_EVENT, ActionCategory.NAVIGATION, KeyEvent.KEYCODE_DPAD_LEFT)
@@ -134,6 +137,7 @@ object ActionPresets {
         ENTER, BACKSPACE, TAB, ESC, SPACE, FORWARD_DEL,
         CTRL_C, CTRL_D, CTRL_Z, CTRL_L, CTRL_A, CTRL_E,
         KEY_J, KEY_K, KEY_L, KEY_F,
+        SCROLL_UP, SCROLL_DOWN,
         ARROW_UP, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT,
         PAGE_UP, PAGE_DOWN, MOVE_HOME, MOVE_END,
         MEDIA_PLAY_PAUSE, MEDIA_NEXT, MEDIA_PREV, MEDIA_REWIND, MEDIA_FF,

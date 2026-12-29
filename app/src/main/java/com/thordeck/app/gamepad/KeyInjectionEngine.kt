@@ -2,6 +2,7 @@ package com.thordeck.app.gamepad
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.os.IBinder
 import android.os.SystemClock
@@ -10,6 +11,7 @@ import android.view.InputDevice
 import android.view.InputEvent
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import android.view.MotionEvent
 import com.thordeck.app.daemon.ThorInputDaemon
 import com.thordeck.app.data.DeckActions
 import com.thordeck.app.data.ScreenshotManager
@@ -69,6 +71,9 @@ object KeyInjectionEngine {
     private var shizukuInjectMethod: Method? = null
     private var setDisplayIdMethod: Method? = runCatching {
         KeyEvent::class.java.getMethod("setDisplayId", Int::class.javaPrimitiveType)
+    }.getOrNull()
+    private var setMotionDisplayIdMethod: Method? = runCatching {
+        MotionEvent::class.java.getMethod("setDisplayId", Int::class.javaPrimitiveType)
     }.getOrNull()
 
     fun init() {
@@ -243,6 +248,21 @@ object KeyInjectionEngine {
                 }
                 true
             }
+
+            ActionKind.SCROLL -> {
+                if (keyAction == KeyEvent.ACTION_DOWN) {
+                    val delta = action.keyCode.toFloat().takeIf { it != 0f } ?: 2f
+                    val (cx, cy) = getDisplayCenter(context, targetDisplayId)
+                    ioExecutor.execute {
+                        val injected = injectScrollViaShizuku(delta, cx, cy, targetDisplayId)
+                            || injectScrollViaDaemon(delta, cx, cy, targetDisplayId)
+                        if (!injected) {
+                            refreshStatus()
+                        }
+                    }
+                }
+                true
+            }
         }
     }
 
@@ -315,6 +335,115 @@ object KeyInjectionEngine {
             shizukuInjectMethod = null
             false
         }
+    }
+
+    private fun getDisplayCenter(context: Context, displayId: Int): Pair<Float, Float> {
+        return runCatching {
+            val dm = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+            val display = dm.getDisplay(displayId) ?: dm.getDisplay(Display.DEFAULT_DISPLAY)
+            val mode = display?.mode
+            if (mode != null && mode.physicalWidth > 0 && mode.physicalHeight > 0) {
+                val rot = display.rotation
+                val rotated = rot == android.view.Surface.ROTATION_90 || rot == android.view.Surface.ROTATION_270
+                val w = if (rotated) mode.physicalHeight else mode.physicalWidth
+                val h = if (rotated) mode.physicalWidth else mode.physicalHeight
+                (w / 2f) to (h / 2f)
+            } else {
+                960f to 540f
+            }
+        }.getOrDefault(960f to 540f)
+    }
+
+    private fun injectScrollViaShizuku(
+        vScroll: Float,
+        x: Float,
+        y: Float,
+        displayId: Int
+    ): Boolean {
+        var event: MotionEvent? = null
+        return try {
+            if (!Shizuku.pingBinder()) return false
+            if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) return false
+
+            var im = shizukuInputManager
+            var method = shizukuInjectMethod
+            if (im == null || method == null) {
+                val rawBinder = SystemServiceHelper.getSystemService("input") ?: return false
+                val wrapped = ShizukuBinderWrapper(rawBinder)
+                val stubClass = Class.forName("android.hardware.input.IInputManager\$Stub")
+                val asInterface = stubClass.getMethod("asInterface", IBinder::class.java)
+                im = asInterface.invoke(null, wrapped) ?: return false
+                method = im.javaClass.getMethod(
+                    "injectInputEvent",
+                    InputEvent::class.java,
+                    Int::class.javaPrimitiveType
+                )
+                shizukuInputManager = im
+                shizukuInjectMethod = method
+            }
+
+            val now = SystemClock.uptimeMillis()
+            val props = arrayOf(
+                MotionEvent.PointerProperties().apply {
+                    id = 0
+                    toolType = MotionEvent.TOOL_TYPE_MOUSE
+                }
+            )
+            val coords = arrayOf(
+                MotionEvent.PointerCoords().apply {
+                    this.x = x
+                    this.y = y
+                    setAxisValue(MotionEvent.AXIS_VSCROLL, vScroll)
+                }
+            )
+            event = MotionEvent.obtain(
+                now,
+                now,
+                MotionEvent.ACTION_SCROLL,
+                1,
+                props,
+                coords,
+                0,
+                0,
+                1.0f,
+                1.0f,
+                0,
+                0,
+                InputDevice.SOURCE_MOUSE,
+                0
+            )
+            if (displayId >= 0) {
+                runCatching { setMotionDisplayIdMethod?.invoke(event, displayId) }
+            }
+            val result = method.invoke(im, event, 0)
+            result !is Boolean || result
+        } catch (_: Throwable) {
+            shizukuInputManager = null
+            shizukuInjectMethod = null
+            false
+        } finally {
+            event?.recycle()
+        }
+    }
+
+    private fun injectScrollViaDaemon(
+        vScroll: Float,
+        x: Float,
+        y: Float,
+        displayId: Int
+    ): Boolean {
+        val cmd = "SCROLL $vScroll $x $y $displayId"
+        repeat(2) {
+            if (ensureDaemonConnection()) {
+                val reply = runCatching {
+                    daemonOut?.println(cmd)
+                    daemonIn?.readLine()
+                }.getOrNull()
+                if (reply == "OK") return true
+                closeDaemonConnection()
+            }
+        }
+        return false
     }
 
     private fun injectKeyViaDaemon(

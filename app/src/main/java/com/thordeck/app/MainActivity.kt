@@ -207,6 +207,9 @@ class MainActivity : ComponentActivity() {
                     },
                     onRefreshInjector = {
                         KeyInjectionEngine.refreshStatus()
+                    },
+                    onExitDeck = {
+                        finishAndRemoveTask()
                     }
                 )
             }
