@@ -1,10 +1,22 @@
 package com.thordeck.app
 
+import android.app.ActivityOptions
+import android.app.Dialog
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Display
+import android.view.Window
+import android.view.WindowManager
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -36,6 +48,17 @@ class MainActivity : ComponentActivity() {
     private var isCapturingBottom by mutableStateOf(false)
     private var isRefreshingAdb by mutableStateOf(false)
     private var installedApps by mutableStateOf<List<InstalledAppInfo>>(emptyList())
+    private var isActivityStarted = false
+    private var unlockReceiverRegistered = false
+    private var lastImeResyncAtMs = 0L
+
+    private val unlockReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_USER_PRESENT) {
+                scheduleSecondaryImeTargetResync()
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +74,7 @@ class MainActivity : ComponentActivity() {
         displayTargets = ScreenshotManager.resolveDisplayTargets(this)
         autoLaunchOnBoot = BootAutoLauncher.isAutoLaunchEnabled(this)
         BootAutoLauncher.markCurrentBootHandled(this)
+        registerUnlockReceiver()
 
         setContent {
             val adbState by mdnsDiscovery.state.collectAsState()
@@ -224,6 +248,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        isActivityStarted = true
         displayTargets = ScreenshotManager.resolveDisplayTargets(this)
         mdnsDiscovery.start()
         KeyInjectionEngine.refreshStatus()
@@ -236,14 +261,77 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        isActivityStarted = false
         mdnsDiscovery.stop()
         super.onStop()
     }
 
     override fun onDestroy() {
+        if (unlockReceiverRegistered) {
+            runCatching { unregisterReceiver(unlockReceiver) }
+            unlockReceiverRegistered = false
+        }
         mainHandler.removeCallbacksAndMessages(null)
         mdnsDiscovery.shutdown()
         super.onDestroy()
+    }
+
+    private fun registerUnlockReceiver() {
+        if (unlockReceiverRegistered) return
+        val filter = IntentFilter(Intent.ACTION_USER_PRESENT)
+        ContextCompat.registerReceiver(
+            this,
+            unlockReceiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        unlockReceiverRegistered = true
+    }
+
+    /**
+     * AYN Thor firmware quirk: dismissing SecondaryKeyguard4 resets Display 4's
+     * imeControlTarget to SecondaryDisplayLauncher while imeLayeringTarget remains
+     * ThorDeck, causing Gboard showInsets() calls to miss ThorDeck until re-focused.
+     * After unlock, perform a brief zero-dim focus pulse on Display 4 so WindowManager
+     * runs updateInputMethodTargetWindow(displayId=4) and re-syncs imeControlTarget.
+     */
+    private fun scheduleSecondaryImeTargetResync() {
+        val currentDisplayId = display?.displayId ?: Display.DEFAULT_DISPLAY
+        if (currentDisplayId == Display.DEFAULT_DISPLAY) return
+        mainHandler.postDelayed({
+            if (!isActivityStarted || isFinishing || isDestroyed) return@postDelayed
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            if (km?.isKeyguardLocked == true) return@postDelayed
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastImeResyncAtMs < 1_500L) return@postDelayed
+            lastImeResyncAtMs = now
+            performSecondaryImeTargetResync(currentDisplayId)
+        }, 420L)
+    }
+
+    private fun performSecondaryImeTargetResync(displayId: Int) {
+        runCatching {
+            val opts = ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle()
+            val selfIntent = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            }
+            startActivity(selfIntent, opts)
+        }
+        runCatching {
+            val pulse = Dialog(this).apply {
+                requestWindowFeature(Window.FEATURE_NO_TITLE)
+                window?.apply {
+                    setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+                    clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    setLayout(1, 1)
+                    setWindowAnimations(0)
+                }
+            }
+            pulse.show()
+            mainHandler.postDelayed({
+                runCatching { if (pulse.isShowing) pulse.dismiss() }
+            }, 80L)
+        }
     }
 
     private fun toast(message: String) {
