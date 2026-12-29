@@ -156,8 +156,7 @@ fun ThorDeckScreen(
                     }
                 },
                 onToggleMasterPad = { tap(onToggleGamepadMaster) },
-                onToggleAutoBoot = { tap(onToggleAutoBoot) },
-                onExitDeck = { tap(onExitDeck) }
+                onToggleAutoBoot = { tap(onToggleAutoBoot) }
             )
 
             // Accessibility Prompt Strip (only visible until enabled)
@@ -213,6 +212,19 @@ fun ThorDeckScreen(
                             accent = OledColors.RetroBlue,
                             compact = compact,
                             onClick = { tap(onTriggerRecents) },
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+
+                        DeckActionTile(
+                            title = "Exit Deck",
+                            subtitle = "Free Screen-2",
+                            badge = "EXIT",
+                            icon = Icons.Rounded.Close,
+                            accent = OledColors.RetroRed,
+                            compact = compact,
+                            onClick = { tap(onExitDeck) },
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
@@ -306,8 +318,7 @@ private fun DeckHeaderBar(
     autoLaunchOnBoot: Boolean,
     onSelectTab: (DeckTab) -> Unit,
     onToggleMasterPad: () -> Unit,
-    onToggleAutoBoot: () -> Unit,
-    onExitDeck: () -> Unit
+    onToggleAutoBoot: () -> Unit
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -412,34 +423,6 @@ private fun DeckHeaderBar(
                     text = if (autoLaunchOnBoot) "Boot" else "Off",
                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = bootColor
-                )
-            }
-        }
-
-        // Compact Exit Deck button (frees Screen-2 for dual-screen apps/games)
-        Surface(
-            shape = RoundedCornerShape(999.dp),
-            color = OledColors.RetroRed.copy(alpha = 0.14f),
-            border = BorderStroke(1.dp, OledColors.RetroRed.copy(alpha = 0.55f)),
-            modifier = Modifier
-                .clip(RoundedCornerShape(999.dp))
-                .clickable(onClick = onExitDeck)
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = "Exit Thor Deck",
-                    tint = OledColors.RetroRed,
-                    modifier = Modifier.size(14.dp)
-                )
-                Text(
-                    text = "Exit",
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = OledColors.RetroRed
                 )
             }
         }
