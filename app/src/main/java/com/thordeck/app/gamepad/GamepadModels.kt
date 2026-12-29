@@ -87,6 +87,7 @@ object ActionPresets {
     // Terminal & Keyboard keys
     val ENTER = MappedAction("key_enter", "Enter", "Enter", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_ENTER)
     val BACKSPACE = MappedAction("key_del", "Backspace", "Bksp", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_DEL)
+    val SLASH = MappedAction("key_slash", "Slash (/)", "/", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_SLASH)
     val TAB = MappedAction("key_tab", "Tab", "Tab", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_TAB)
     val ESC = MappedAction("key_esc", "Escape", "Esc", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_ESCAPE)
     val SPACE = MappedAction("key_space", "Space", "Space", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_SPACE)
@@ -134,7 +135,7 @@ object ActionPresets {
     val BLOCK = MappedAction("block", "Block Button", "Block", ActionKind.BLOCK, ActionCategory.SYSTEM)
 
     val all: List<MappedAction> = listOf(
-        ENTER, BACKSPACE, TAB, ESC, SPACE, FORWARD_DEL,
+        ENTER, BACKSPACE, SLASH, TAB, ESC, SPACE, FORWARD_DEL,
         CTRL_C, CTRL_D, CTRL_Z, CTRL_L, CTRL_A, CTRL_E,
         KEY_J, KEY_K, KEY_L, KEY_F,
         SCROLL_UP, SCROLL_DOWN,

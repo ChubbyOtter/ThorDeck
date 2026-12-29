@@ -20,6 +20,7 @@ object GamepadProfileStore {
     private const val KEY_PROFILES_JSON = "profiles_json"
     private const val KEY_INITIALIZED = "profiles_initialized_v1"
     private const val KEY_MIGRATED_TERMUX_SCROLL = "migrated_termux_scroll_v2"
+    private const val KEY_MIGRATED_TERMUX_SLASH = "migrated_termux_slash_v3"
 
     private val _state = MutableStateFlow(GamepadConfigState())
     val state: StateFlow<GamepadConfigState> = _state.asStateFlow()
@@ -37,10 +38,14 @@ object GamepadProfileStore {
             val profiles = if (!initialized) {
                 val defaults = defaultProfiles()
                 saveToPrefs(prefs, masterEnabled, defaults)
-                prefs.edit().putBoolean(KEY_MIGRATED_TERMUX_SCROLL, true).apply()
+                prefs.edit()
+                    .putBoolean(KEY_MIGRATED_TERMUX_SCROLL, true)
+                    .putBoolean(KEY_MIGRATED_TERMUX_SLASH, true)
+                    .apply()
                 defaults
             } else {
                 var parsed = parseProfiles(prefs.getString(KEY_PROFILES_JSON, null))
+                var changed = false
                 if (!prefs.getBoolean(KEY_MIGRATED_TERMUX_SCROLL, false)) {
                     parsed = parsed.map { profile ->
                         if (profile.packageName == "com.termux") {
@@ -52,8 +57,29 @@ object GamepadProfileStore {
                             profile
                         }
                     }
-                    saveToPrefs(prefs, masterEnabled, parsed)
                     prefs.edit().putBoolean(KEY_MIGRATED_TERMUX_SCROLL, true).apply()
+                    changed = true
+                }
+                if (!prefs.getBoolean(KEY_MIGRATED_TERMUX_SLASH, false)) {
+                    parsed = parsed.map { profile ->
+                        if (profile.packageName == "com.termux") {
+                            val currentX = profile.mappings[GamepadButton.X]
+                            if (currentX == null || currentX == ActionPresets.TAB) {
+                                val nextMap = profile.mappings.toMutableMap()
+                                nextMap[GamepadButton.X] = ActionPresets.SLASH
+                                profile.copy(mappings = nextMap)
+                            } else {
+                                profile
+                            }
+                        } else {
+                            profile
+                        }
+                    }
+                    prefs.edit().putBoolean(KEY_MIGRATED_TERMUX_SLASH, true).apply()
+                    changed = true
+                }
+                if (changed) {
+                    saveToPrefs(prefs, masterEnabled, parsed)
                 }
                 parsed
             }
@@ -216,7 +242,7 @@ object GamepadProfileStore {
     private fun defaultTermuxMappings(): Map<GamepadButton, MappedAction> = mapOf(
         GamepadButton.A to ActionPresets.ENTER,
         GamepadButton.B to ActionPresets.BACKSPACE,
-        GamepadButton.X to ActionPresets.TAB,
+        GamepadButton.X to ActionPresets.SLASH,
         GamepadButton.Y to ActionPresets.ESC,
         GamepadButton.L1 to ActionPresets.CTRL_C,
         GamepadButton.R1 to ActionPresets.SPACE,
