@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Auto-connect local Wireless Debugging if running on-device in Termux
+if ! adb devices | grep -qE 'device$'; then
+    PORT="$(getprop service.adb.tls.port 2>/dev/null || true)"
+    if [ -z "$PORT" ] || [ "$PORT" = "-1" ]; then
+        echo "No ADB device connected (and Wireless Debugging is OFF). Connect via ADB or enable Wireless Debugging first."
+        exit 1
+    fi
+    adb connect "127.0.0.1:$PORT" >/dev/null
+fi
+
+# Stop any old instance (bracket prevents pkill from matching its own subshell)
+adb shell "pkill -f '[c]om.thordeck.app.daemon.ThorInputDaemon' 2>/dev/null || true"
+
+APK="$(adb shell pm path com.thordeck.app | tr -d '\r' | sed 's/package://')"
+if [ -z "$APK" ]; then
+    echo "Thor Deck (com.thordeck.app) is not installed."
+    exit 1
+fi
+
+adb shell "setsid env CLASSPATH=$APK app_process /system/bin com.thordeck.app.daemon.ThorInputDaemon >/dev/null 2>&1 </dev/null &"
+sleep 0.6
+
+# Verify daemon responds to PING
+if python3 -c 'import socket; s=socket.create_connection(("127.0.0.1",47621),1.5); s.sendall(b"PING\n"); print(s.recv(16).decode().strip())' 2>/dev/null | grep -q "PONG"; then
+    echo "ThorInputDaemon is running on 127.0.0.1:47621 (key injection ready!)"
+else
+    echo "Started ThorInputDaemon — checking process:"
+    adb shell "ps -ef | grep '[T]horInputDaemon'" || true
+fi
