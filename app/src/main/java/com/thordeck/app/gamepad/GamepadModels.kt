@@ -105,8 +105,10 @@ object ActionPresets {
     val KEY_F = MappedAction("key_f", "Key F (Fullscreen)", "F Full", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_F)
 
     // Arrows, Scroll & Page navigation
-    val SCROLL_UP = MappedAction("scroll_up", "Scroll Up", "Scr↑", ActionKind.SCROLL, ActionCategory.NAVIGATION, keyCode = 2)
-    val SCROLL_DOWN = MappedAction("scroll_down", "Scroll Down", "Scr↓", ActionKind.SCROLL, ActionCategory.NAVIGATION, keyCode = -2)
+    val SCROLL_UP = MappedAction("scroll_up", "Scroll Up", "Scr↑", ActionKind.SCROLL, ActionCategory.NAVIGATION, keyCode = 2, systemId = "v")
+    val SCROLL_DOWN = MappedAction("scroll_down", "Scroll Down", "Scr↓", ActionKind.SCROLL, ActionCategory.NAVIGATION, keyCode = -2, systemId = "v")
+    val SCROLL_LEFT = MappedAction("scroll_left", "Scroll Left", "Scr←", ActionKind.SCROLL, ActionCategory.NAVIGATION, keyCode = -2, systemId = "h")
+    val SCROLL_RIGHT = MappedAction("scroll_right", "Scroll Right", "Scr→", ActionKind.SCROLL, ActionCategory.NAVIGATION, keyCode = 2, systemId = "h")
     val ARROW_UP = MappedAction("key_up", "Arrow Up", "↑", ActionKind.KEY_EVENT, ActionCategory.NAVIGATION, KeyEvent.KEYCODE_DPAD_UP)
     val ARROW_DOWN = MappedAction("key_down", "Arrow Down", "↓", ActionKind.KEY_EVENT, ActionCategory.NAVIGATION, KeyEvent.KEYCODE_DPAD_DOWN)
     val ARROW_LEFT = MappedAction("key_left", "Arrow Left", "←", ActionKind.KEY_EVENT, ActionCategory.NAVIGATION, KeyEvent.KEYCODE_DPAD_LEFT)
@@ -139,7 +141,7 @@ object ActionPresets {
         ENTER, BACKSPACE, SLASH, TAB, ESC, SPACE, FORWARD_DEL,
         CTRL_C, CTRL_D, CTRL_Z, CTRL_Y, CTRL_L, CTRL_A, CTRL_E,
         KEY_J, KEY_K, KEY_L, KEY_F,
-        SCROLL_UP, SCROLL_DOWN,
+        SCROLL_UP, SCROLL_DOWN, SCROLL_LEFT, SCROLL_RIGHT,
         ARROW_UP, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT,
         PAGE_UP, PAGE_DOWN, MOVE_HOME, MOVE_END,
         MEDIA_PLAY_PAUSE, MEDIA_NEXT, MEDIA_PREV, MEDIA_REWIND, MEDIA_FF,

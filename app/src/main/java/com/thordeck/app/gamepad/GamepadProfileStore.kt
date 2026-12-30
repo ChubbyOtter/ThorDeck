@@ -22,6 +22,7 @@ object GamepadProfileStore {
     private const val KEY_MIGRATED_TERMUX_SCROLL = "migrated_termux_scroll_v2"
     private const val KEY_MIGRATED_TERMUX_SLASH = "migrated_termux_slash_v3"
     private const val KEY_MIGRATED_MINDTREE_PROFILE = "migrated_mindtree_profile_v4"
+    private const val KEY_MIGRATED_MINDTREE_HSCROLL = "migrated_mindtree_hscroll_v5"
 
     private val _state = MutableStateFlow(GamepadConfigState())
     val state: StateFlow<GamepadConfigState> = _state.asStateFlow()
@@ -43,6 +44,7 @@ object GamepadProfileStore {
                     .putBoolean(KEY_MIGRATED_TERMUX_SCROLL, true)
                     .putBoolean(KEY_MIGRATED_TERMUX_SLASH, true)
                     .putBoolean(KEY_MIGRATED_MINDTREE_PROFILE, true)
+                    .putBoolean(KEY_MIGRATED_MINDTREE_HSCROLL, true)
                     .apply()
                 defaults
             } else {
@@ -92,6 +94,20 @@ object GamepadProfileStore {
                         changed = true
                     }
                     prefs.edit().putBoolean(KEY_MIGRATED_MINDTREE_PROFILE, true).apply()
+                }
+                if (!prefs.getBoolean(KEY_MIGRATED_MINDTREE_HSCROLL, false)) {
+                    parsed = parsed.map { profile ->
+                        if (profile.packageName == "com.mindtree.app") {
+                            val nextMap = profile.mappings.toMutableMap()
+                            nextMap.putIfAbsent(GamepadButton.RS_LEFT, ActionPresets.SCROLL_LEFT)
+                            nextMap.putIfAbsent(GamepadButton.RS_RIGHT, ActionPresets.SCROLL_RIGHT)
+                            profile.copy(mappings = nextMap)
+                        } else {
+                            profile
+                        }
+                    }
+                    prefs.edit().putBoolean(KEY_MIGRATED_MINDTREE_HSCROLL, true).apply()
+                    changed = true
                 }
                 if (changed) {
                     saveToPrefs(prefs, masterEnabled, parsed)
@@ -276,7 +292,9 @@ object GamepadProfileStore {
             GamepadButton.LS_LEFT to ActionPresets.ARROW_LEFT,
             GamepadButton.LS_RIGHT to ActionPresets.ARROW_RIGHT,
             GamepadButton.RS_UP to ActionPresets.SCROLL_UP,
-            GamepadButton.RS_DOWN to ActionPresets.SCROLL_DOWN
+            GamepadButton.RS_DOWN to ActionPresets.SCROLL_DOWN,
+            GamepadButton.RS_LEFT to ActionPresets.SCROLL_LEFT,
+            GamepadButton.RS_RIGHT to ActionPresets.SCROLL_RIGHT
         )
     )
 

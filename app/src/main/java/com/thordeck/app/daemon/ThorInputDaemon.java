@@ -251,6 +251,19 @@ public final class ThorInputDaemon {
                     } else {
                         out.println("ERR");
                     }
+                } else if (line.startsWith("SCROLL2 ")) {
+                    String[] parts = line.split(" ");
+                    if (parts.length >= 6) {
+                        float vScroll = Float.parseFloat(parts[1]);
+                        float hScroll = Float.parseFloat(parts[2]);
+                        float x = Float.parseFloat(parts[3]);
+                        float y = Float.parseFloat(parts[4]);
+                        int displayId = Integer.parseInt(parts[5]);
+                        boolean ok = injectScroll(vScroll, hScroll, x, y, displayId);
+                        out.println(ok ? "OK" : "ERR");
+                    } else {
+                        out.println("ERR");
+                    }
                 } else if (line.startsWith("SCROLL ")) {
                     String[] parts = line.split(" ");
                     if (parts.length >= 5) {
@@ -258,7 +271,7 @@ public final class ThorInputDaemon {
                         float x = Float.parseFloat(parts[2]);
                         float y = Float.parseFloat(parts[3]);
                         int displayId = Integer.parseInt(parts[4]);
-                        boolean ok = injectScroll(vScroll, x, y, displayId);
+                        boolean ok = injectScroll(vScroll, 0f, x, y, displayId);
                         out.println(ok ? "OK" : "ERR");
                     } else {
                         out.println("ERR");
@@ -303,7 +316,7 @@ public final class ThorInputDaemon {
         }
     }
 
-    private static boolean injectScroll(float vScroll, float x, float y, int displayId) {
+    private static boolean injectScroll(float vScroll, float hScroll, float x, float y, int displayId) {
         MotionEvent event = null;
         try {
             long now = SystemClock.uptimeMillis();
@@ -317,6 +330,7 @@ public final class ThorInputDaemon {
             coords[0].x = x;
             coords[0].y = y;
             coords[0].setAxisValue(MotionEvent.AXIS_VSCROLL, vScroll);
+            coords[0].setAxisValue(MotionEvent.AXIS_HSCROLL, hScroll);
 
             event = MotionEvent.obtain(
                     now,

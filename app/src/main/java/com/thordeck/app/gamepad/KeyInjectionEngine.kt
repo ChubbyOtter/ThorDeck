@@ -252,10 +252,13 @@ object KeyInjectionEngine {
             ActionKind.SCROLL -> {
                 if (keyAction == KeyEvent.ACTION_DOWN) {
                     val delta = action.keyCode.toFloat().takeIf { it != 0f } ?: 2f
+                    val isHorizontal = action.systemId == "h"
+                    val vScroll = if (isHorizontal) 0f else delta
+                    val hScroll = if (isHorizontal) delta else 0f
                     val (cx, cy) = getDisplayCenter(context, targetDisplayId)
                     ioExecutor.execute {
-                        val injected = injectScrollViaShizuku(delta, cx, cy, targetDisplayId)
-                            || injectScrollViaDaemon(delta, cx, cy, targetDisplayId)
+                        val injected = injectScrollViaShizuku(vScroll, hScroll, cx, cy, targetDisplayId)
+                            || injectScrollViaDaemon(vScroll, hScroll, cx, cy, targetDisplayId)
                         if (!injected) {
                             refreshStatus()
                         }
@@ -356,6 +359,7 @@ object KeyInjectionEngine {
 
     private fun injectScrollViaShizuku(
         vScroll: Float,
+        hScroll: Float,
         x: Float,
         y: Float,
         displayId: Int
@@ -394,6 +398,7 @@ object KeyInjectionEngine {
                     this.x = x
                     this.y = y
                     setAxisValue(MotionEvent.AXIS_VSCROLL, vScroll)
+                    setAxisValue(MotionEvent.AXIS_HSCROLL, hScroll)
                 }
             )
             event = MotionEvent.obtain(
@@ -428,11 +433,16 @@ object KeyInjectionEngine {
 
     private fun injectScrollViaDaemon(
         vScroll: Float,
+        hScroll: Float,
         x: Float,
         y: Float,
         displayId: Int
     ): Boolean {
-        val cmd = "SCROLL $vScroll $x $y $displayId"
+        val cmd = if (hScroll != 0f) {
+            "SCROLL2 $vScroll $hScroll $x $y $displayId"
+        } else {
+            "SCROLL $vScroll $x $y $displayId"
+        }
         repeat(2) {
             if (ensureDaemonConnection()) {
                 val reply = runCatching {
