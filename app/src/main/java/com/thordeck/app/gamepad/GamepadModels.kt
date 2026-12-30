@@ -95,6 +95,7 @@ object ActionPresets {
     val CTRL_C = MappedAction("key_ctrl_c", "Ctrl + C", "^C", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_C, CTRL_META)
     val CTRL_D = MappedAction("key_ctrl_d", "Ctrl + D", "^D", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_D, CTRL_META)
     val CTRL_Z = MappedAction("key_ctrl_z", "Ctrl + Z", "^Z", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_Z, CTRL_META)
+    val CTRL_Y = MappedAction("key_ctrl_y", "Ctrl + Y (Redo)", "^Y", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_Y, CTRL_META)
     val CTRL_L = MappedAction("key_ctrl_l", "Ctrl + L (Clear)", "^L", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_L, CTRL_META)
     val CTRL_A = MappedAction("key_ctrl_a", "Ctrl + A (Start)", "^A", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_A, CTRL_META)
     val CTRL_E = MappedAction("key_ctrl_e", "Ctrl + E (End)", "^E", ActionKind.KEY_EVENT, ActionCategory.TERMINAL, KeyEvent.KEYCODE_E, CTRL_META)
@@ -136,7 +137,7 @@ object ActionPresets {
 
     val all: List<MappedAction> = listOf(
         ENTER, BACKSPACE, SLASH, TAB, ESC, SPACE, FORWARD_DEL,
-        CTRL_C, CTRL_D, CTRL_Z, CTRL_L, CTRL_A, CTRL_E,
+        CTRL_C, CTRL_D, CTRL_Z, CTRL_Y, CTRL_L, CTRL_A, CTRL_E,
         KEY_J, KEY_K, KEY_L, KEY_F,
         SCROLL_UP, SCROLL_DOWN,
         ARROW_UP, ARROW_DOWN, ARROW_LEFT, ARROW_RIGHT,

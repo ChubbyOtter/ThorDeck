@@ -21,6 +21,7 @@ object GamepadProfileStore {
     private const val KEY_INITIALIZED = "profiles_initialized_v1"
     private const val KEY_MIGRATED_TERMUX_SCROLL = "migrated_termux_scroll_v2"
     private const val KEY_MIGRATED_TERMUX_SLASH = "migrated_termux_slash_v3"
+    private const val KEY_MIGRATED_MINDTREE_PROFILE = "migrated_mindtree_profile_v4"
 
     private val _state = MutableStateFlow(GamepadConfigState())
     val state: StateFlow<GamepadConfigState> = _state.asStateFlow()
@@ -41,6 +42,7 @@ object GamepadProfileStore {
                 prefs.edit()
                     .putBoolean(KEY_MIGRATED_TERMUX_SCROLL, true)
                     .putBoolean(KEY_MIGRATED_TERMUX_SLASH, true)
+                    .putBoolean(KEY_MIGRATED_MINDTREE_PROFILE, true)
                     .apply()
                 defaults
             } else {
@@ -77,6 +79,19 @@ object GamepadProfileStore {
                     }
                     prefs.edit().putBoolean(KEY_MIGRATED_TERMUX_SLASH, true).apply()
                     changed = true
+                }
+                if (!prefs.getBoolean(KEY_MIGRATED_MINDTREE_PROFILE, false)) {
+                    if (parsed.none { it.packageName == "com.mindtree.app" }) {
+                        val mindTreeProfile = defaultMindTreeProfile()
+                        val globalIdx = parsed.indexOfFirst { it.isGlobal }
+                        parsed = if (globalIdx >= 0) {
+                            parsed.toMutableList().apply { add(globalIdx, mindTreeProfile) }
+                        } else {
+                            parsed + mindTreeProfile
+                        }
+                        changed = true
+                    }
+                    prefs.edit().putBoolean(KEY_MIGRATED_MINDTREE_PROFILE, true).apply()
                 }
                 if (changed) {
                     saveToPrefs(prefs, masterEnabled, parsed)
@@ -231,11 +246,37 @@ object GamepadProfileStore {
                 GamepadButton.Y to ActionPresets.VOL_UP
             )
         ),
+        defaultMindTreeProfile(),
         AppProfile(
             packageName = AppProfile.GLOBAL_PACKAGE,
             appLabel = "Global",
             enabled = false,
             mappings = emptyMap()
+        )
+    )
+
+    private fun defaultMindTreeProfile(): AppProfile = AppProfile(
+        packageName = "com.mindtree.app",
+        appLabel = "MindTree",
+        enabled = true,
+        mappings = mapOf(
+            GamepadButton.A to ActionPresets.ENTER,
+            GamepadButton.B to ActionPresets.ESC,
+            GamepadButton.X to ActionPresets.TAB,
+            GamepadButton.Y to ActionPresets.SPACE,
+            GamepadButton.L1 to ActionPresets.CTRL_Z,
+            GamepadButton.R1 to ActionPresets.CTRL_Y,
+            GamepadButton.L2 to ActionPresets.PAGE_UP,
+            GamepadButton.R2 to ActionPresets.PAGE_DOWN,
+            GamepadButton.SELECT to ActionPresets.KEY_F,
+            GamepadButton.START to ActionPresets.CTRL_L,
+            GamepadButton.L3 to ActionPresets.FORWARD_DEL,
+            GamepadButton.LS_UP to ActionPresets.ARROW_UP,
+            GamepadButton.LS_DOWN to ActionPresets.ARROW_DOWN,
+            GamepadButton.LS_LEFT to ActionPresets.ARROW_LEFT,
+            GamepadButton.LS_RIGHT to ActionPresets.ARROW_RIGHT,
+            GamepadButton.RS_UP to ActionPresets.SCROLL_UP,
+            GamepadButton.RS_DOWN to ActionPresets.SCROLL_DOWN
         )
     )
 
