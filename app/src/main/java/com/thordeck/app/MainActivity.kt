@@ -54,8 +54,9 @@ class MainActivity : ComponentActivity() {
 
     private val unlockReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_USER_PRESENT) {
-                scheduleSecondaryImeTargetResync()
+            when (intent?.action) {
+                Intent.ACTION_USER_PRESENT -> scheduleSecondaryImeTargetResync(delayMs = 420L)
+                Intent.ACTION_SCREEN_ON -> scheduleSecondaryImeTargetResync(delayMs = 650L)
             }
         }
     }
@@ -258,6 +259,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         mdnsDiscovery.syncNow()
         KeyInjectionEngine.refreshStatus()
+        scheduleSecondaryImeTargetResync(delayMs = 350L)
     }
 
     override fun onStop() {
@@ -278,24 +280,29 @@ class MainActivity : ComponentActivity() {
 
     private fun registerUnlockReceiver() {
         if (unlockReceiverRegistered) return
-        val filter = IntentFilter(Intent.ACTION_USER_PRESENT)
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        // CRITICAL: ACTION_USER_PRESENT is broadcast by com.android.systemui (uid != system_server),
+        // so Android 13/14 drops it with BroadcastQueue Exported Denial unless RECEIVER_EXPORTED is set.
         ContextCompat.registerReceiver(
             this,
             unlockReceiver,
             filter,
-            ContextCompat.RECEIVER_NOT_EXPORTED
+            ContextCompat.RECEIVER_EXPORTED
         )
         unlockReceiverRegistered = true
     }
 
     /**
-     * AYN Thor firmware quirk: dismissing SecondaryKeyguard4 resets Display 4's
-     * imeControlTarget to SecondaryDisplayLauncher while imeLayeringTarget remains
-     * ThorDeck, causing Gboard showInsets() calls to miss ThorDeck until re-focused.
-     * After unlock, perform a brief zero-dim focus pulse on Display 4 so WindowManager
-     * runs updateInputMethodTargetWindow(displayId=4) and re-syncs imeControlTarget.
+     * AYN Thor firmware quirk: dismissing SecondaryKeyguard4 (or launching onto Display 4
+     * while Display 0 holds focus) leaves Display 4's imeControlTarget on SecondaryDisplayLauncher
+     * while imeLayeringTarget is ThorDeck, causing Gboard showInsets() calls to miss ThorDeck.
+     * Perform a brief zero-dim focus pulse on Display 4 so WindowManager runs
+     * updateInputMethodTargetWindow(displayId=4) and re-syncs imeControlTarget to ThorDeck.
      */
-    private fun scheduleSecondaryImeTargetResync() {
+    private fun scheduleSecondaryImeTargetResync(delayMs: Long = 420L) {
         val currentDisplayId = display?.displayId ?: Display.DEFAULT_DISPLAY
         if (currentDisplayId == Display.DEFAULT_DISPLAY) return
         mainHandler.postDelayed({
@@ -303,10 +310,10 @@ class MainActivity : ComponentActivity() {
             val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
             if (km?.isKeyguardLocked == true) return@postDelayed
             val now = android.os.SystemClock.uptimeMillis()
-            if (now - lastImeResyncAtMs < 1_500L) return@postDelayed
+            if (now - lastImeResyncAtMs < 2_000L) return@postDelayed
             lastImeResyncAtMs = now
             performSecondaryImeTargetResync(currentDisplayId)
-        }, 420L)
+        }, delayMs)
     }
 
     private fun performSecondaryImeTargetResync(displayId: Int) {

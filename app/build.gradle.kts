@@ -12,8 +12,8 @@ android {
         applicationId = "com.thordeck.app"
         minSdk = 30
         targetSdk = 34
-        versionCode = 9
-        versionName = "2.2.6"
+        versionCode = 10
+        versionName = "2.2.7"
     }
 
     buildTypes {
